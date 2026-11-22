@@ -1,0 +1,9 @@
+# Local reference material: rebuilt by tools/setup-reference.ps1.
+# Base-game assets and decompiled code are Delver's copyright, not ours to commit.
+/reference/
+
+# Downloaded tools
+/tools/vineflower/
+
+# Compiled code-mod classes (built from java-src/ by tools/build-java.ps1)
+/mod/DoomDelver/java/

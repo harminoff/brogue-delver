@@ -175,7 +175,22 @@ typedef enum BrogueBridgeEventType {
     BROGUE_EVENT_PROJECTILE_MOVED,
     BROGUE_EVENT_PROJECTILE_IMPACT,
     BROGUE_EVENT_ITEM_LANDED,
-    BROGUE_EVENT_TERRAIN_ACTIVATED
+    BROGUE_EVENT_TERRAIN_ACTIVATED,
+    /* Brogue Delver addition (not in Project Broom): one bolt (staff, wand, monster spell,
+     * turret, blink, arrow, web...), recorded when it is fired, before the hits it causes.
+     * x/y and fromX/fromY: the caster's cell. toX/toY: the last cell the bolt reached.
+     * sourceEntityId: the caster. targetEntityId: the creature on the last cell, if any.
+     * amount: corners (bounces) packed in beforeCellFlags, up to 4, each x | y << 8, in order.
+     * afterCellFlags / beforeTerrainFlags: the bolt's back / fore colour as 0xRRGGBB (0-255
+     * per channel, Brogue's 100 = 255) with bit 24 set, or 0 when it has none.
+     * afterTerrainFlags: Brogue's bolt flags (BF_*). itemCategory: its effect (BE_*).
+     * itemKind: its display glyph, 0 for none. beforeDungeon: its magnitude.
+     * eventFlags: BROGUE_EVENT_FLAG_SEEN if the player could see any cell of its path.
+     * text: Brogue's name for it ("lightning", "spark", "arrow"). When Brogue hides the details
+     * (an unidentified staff or wand), text is "bolt", the back colour is grey, and the glyph,
+     * fore colour, flags, effect and magnitude are 0, as Brogue's own drawing of it shows nothing
+     * more. */
+    BROGUE_EVENT_BOLT
 } BrogueBridgeEventType;
 
 typedef enum BrogueBridgeVisibility {
@@ -216,7 +231,9 @@ typedef enum BrogueBridgeEventFlags {
     /* The level change was caused by entering T_AUTO_DESCENT terrain. For
      * this event, fromX/fromY identify the source hole and toX/toY identify
      * Brogue's authoritative landing cell on the destination depth. */
-    BROGUE_EVENT_FLAG_LEVEL_FALL = 1u << 9
+    BROGUE_EVENT_FLAG_LEVEL_FALL = 1u << 9,
+    /* Brogue Delver addition: the player could see part of it (BROGUE_EVENT_BOLT). */
+    BROGUE_EVENT_FLAG_SEEN = 1u << 10
 } BrogueBridgeEventFlags;
 
 typedef struct BrogueBridgePlayerState {

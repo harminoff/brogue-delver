@@ -22,6 +22,13 @@ void brogue_bridge_prepare_thrown_item(item *source, item *projectile, boolean p
 void brogue_bridge_note_projectile_step(item *projectile, pos from, pos to);
 void brogue_bridge_note_projectile_impact(item *projectile, pos loc);
 void brogue_bridge_note_item_landed(item *projectile, pos loc);
+/* Brogue Delver addition: a bolt's flight, for BROGUE_EVENT_BOLT. zap() opens the event when
+ * the bolt is fired (so it comes before the hits), notes each bounce at the cell where it
+ * turns, and closes it with the bolt's path and the index of the last cell reached. The handle
+ * is -1 when no event is being recorded; the other two calls then do nothing. */
+int brogue_bridge_note_bolt_start(const bolt *theBolt, creature *caster, pos origin, boolean hideDetails);
+void brogue_bridge_note_bolt_corner(int handle, pos corner);
+void brogue_bridge_note_bolt_end(int handle, const pos *path, short lastIndex);
 
 /* Called by Brogue's normal confirm() function. When a bridge command is
  * active, this supplies an already-approved response or captures Brogue's

@@ -628,6 +628,85 @@ void brogue_bridge_note_item_landed(item *projectile, pos loc) {
     copyText(event->text, sizeof(event->text), "item landed");
 }
 
+/* Brogue Delver addition: BROGUE_EVENT_BOLT (see BrogueBridge.h). Reads only. */
+static uint64_t packBoltColor(const color *c) {
+    int channel[3];
+    int i;
+    if (c == NULL) {
+        return 0;
+    }
+    channel[0] = c->red;
+    channel[1] = c->green;
+    channel[2] = c->blue;
+    for (i = 0; i < 3; i++) {
+        channel[i] = channel[i] * 255 / 100;
+        channel[i] = channel[i] < 0 ? 0 : (channel[i] > 255 ? 255 : channel[i]);
+    }
+    return (uint64_t) channel[0] << 16 | (uint64_t) channel[1] << 8 | (uint64_t) channel[2] | (1ull << 24);
+}
+
+static BrogueBridgeEvent *openBoltEvent(int handle) {
+    if (handle < 0 || (size_t) handle >= recordedEventCount
+        || recordedEvents[handle].type != BROGUE_EVENT_BOLT) {
+        return NULL;
+    }
+    return &recordedEvents[handle];
+}
+
+int brogue_bridge_note_bolt_start(const bolt *theBolt, creature *caster, pos origin, boolean hideDetails) {
+    BrogueBridgeEvent *event = recordActionEvent(BROGUE_EVENT_BOLT, caster, NULL);
+    if (event == NULL || theBolt == NULL) {
+        return -1;
+    }
+    event->x = event->fromX = event->toX = origin.x;
+    event->y = event->fromY = event->toY = origin.y;
+    if (hideDetails) {
+        /* Brogue draws a bolt it doesn't name (an unknown staff or wand) plain grey: say no more. */
+        event->afterCellFlags = packBoltColor(&gray);
+        copyText(event->text, sizeof(event->text), "bolt");
+    } else {
+        event->afterCellFlags = packBoltColor(theBolt->backColor);
+        event->beforeTerrainFlags = packBoltColor(theBolt->foreColor);
+        event->itemKind = theBolt->theChar;
+        event->afterTerrainFlags = theBolt->flags;
+        event->itemCategory = theBolt->boltEffect;
+        event->beforeDungeon = theBolt->magnitude;
+        copyText(event->text, sizeof(event->text), theBolt->name);
+    }
+    if (playerCanSee(origin.x, origin.y)) {
+        event->eventFlags |= BROGUE_EVENT_FLAG_SEEN;
+    }
+    return (int) (event - recordedEvents);
+}
+
+void brogue_bridge_note_bolt_corner(int handle, pos corner) {
+    BrogueBridgeEvent *event = openBoltEvent(handle);
+    if (event == NULL || event->amount >= 4 || !isPosInMap(corner)) {
+        return;
+    }
+    event->beforeCellFlags |= ((uint64_t) corner.x | (uint64_t) corner.y << 8) << (16 * event->amount);
+    event->amount++;
+}
+
+void brogue_bridge_note_bolt_end(int handle, const pos *path, short lastIndex) {
+    BrogueBridgeEvent *event = openBoltEvent(handle);
+    short i;
+    if (event == NULL || path == NULL || lastIndex < 0) {
+        return;
+    }
+    event->toX = path[lastIndex].x;
+    event->toY = path[lastIndex].y;
+    for (i = 0; i <= lastIndex; i++) {
+        if (isPosInMap(path[i]) && playerCanSee(path[i].x, path[i].y)) {
+            event->eventFlags |= BROGUE_EVENT_FLAG_SEEN;
+            break;
+        }
+    }
+    if (isPosInMap(path[lastIndex]) && (pmapAt(path[lastIndex])->flags & (HAS_MONSTER | HAS_PLAYER))) {
+        event->targetEntityId = entityIdForCreature(monsterAtLoc(path[lastIndex]));
+    }
+}
+
 static void beginIdentityCapture(void) {
     size_t i;
     for (i = 0; i < creatureIdentityCount; i++) {
@@ -2608,9 +2687,10 @@ const char *brogue_bridge_event_name(BrogueBridgeEventType type) {
         "CELL_TERRAIN_CHANGED", "PLAYER_HP_CHANGED", "PLAYER_STATUS_CHANGED",
         "MESSAGE", "LEVEL_CHANGE_REQUESTED", "ATTACK_ATTEMPTED",
         "ENTITY_DAMAGED", "ENTITY_DIED", "WEAPON_EQUIPPED", "WEAPON_UNEQUIPPED",
-        "PROJECTILE_MOVED", "PROJECTILE_IMPACT", "ITEM_LANDED", "TERRAIN_ACTIVATED"
+        "PROJECTILE_MOVED", "PROJECTILE_IMPACT", "ITEM_LANDED", "TERRAIN_ACTIVATED",
+        "BOLT"
     };
-    if (type < 0 || type > BROGUE_EVENT_TERRAIN_ACTIVATED) {
+    if (type < 0 || type > BROGUE_EVENT_BOLT) {
         return "UNKNOWN";
     }
     return names[type];

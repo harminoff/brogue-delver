@@ -22,6 +22,14 @@ outputs and Brogue's tile art, which the bridge doesn't use) and a run-history t
   `tools/brogue-bridge.def`): copies Brogue's per-cell light, as the display multipliers its
   own renderer applies, so the Delver level is lit by Brogue's light map. It reads only;
   Brogue's game state and random numbers are untouched.
+- `BROGUE_EVENT_BOLT` and `BROGUE_EVENT_FLAG_SEEN` (`src/brogue/BrogueBridge.h`, which documents
+  the event's fields): one event per bolt, so the host can draw bolts in flight.
+  - `zap()` in `src/brogue/Items.c` calls three new hooks (`BrogueBridgeInternal.h`, in
+    `BrogueBridge.c`), each line marked `// Brogue Delver`: one opens the event as the bolt is
+    fired, one notes each bounce, and one closes it with the last cell reached.
+  - An unidentified bolt is recorded as Brogue draws it: grey, named "bolt", no flags.
+  - The hooks only record; Brogue's game state and random numbers are untouched. The same
+    walks gave the same state fingerprints before and after.
 
 To update it, copy the same way from a newer Project Broom checkout, rebuild, re-run the host's
 tests, and update the table above.

@@ -4747,6 +4747,7 @@ boolean zap(pos originLoc, pos targetLoc, bolt *theBolt, boolean hideDetails, bo
 
     backUpLighting(lights);
     boltInView = true;
+    const int bridgeBolt = brogue_bridge_note_bolt_start(theBolt, shootingMonst, originLoc, hideDetails); // Brogue Delver
     for (i=0; i<numCells; i++) {
 
         x = listOfCoordinates[i].x;
@@ -4760,6 +4761,7 @@ boolean zap(pos originLoc, pos targetLoc, bolt *theBolt, boolean hideDetails, bo
             && projectileReflects(shootingMonst, monst)
             && i < MAX_BOLT_LENGTH - max(DCOLS, DROWS)) {
 
+            brogue_bridge_note_bolt_corner(bridgeBolt, listOfCoordinates[i]); // Brogue Delver
             if (projectileReflects(shootingMonst, monst)) { // if it scores another reflection roll, reflect at caster
                 numCells = reflectBolt(originLoc.x, originLoc.y, listOfCoordinates, i, !alreadyReflected);
             } else {
@@ -4923,6 +4925,7 @@ boolean zap(pos originLoc, pos targetLoc, bolt *theBolt, boolean hideDetails, bo
                 && i < MAX_BOLT_LENGTH - max(DCOLS, DROWS)) {
 
                 sprintf(buf, "the bolt reflects off of %s", tileText(x2, y2));
+                brogue_bridge_note_bolt_corner(bridgeBolt, listOfCoordinates[i]); // Brogue Delver
                 if (projectileReflects(shootingMonst, NULL)) {
                     // If it scores another reflection roll, reflect at caster, unless it's already reflected.
                     numCells = reflectBolt(originLoc.x, originLoc.y, listOfCoordinates, i, !alreadyReflected);
@@ -4936,6 +4939,8 @@ boolean zap(pos originLoc, pos targetLoc, bolt *theBolt, boolean hideDetails, bo
             }
         }
     }
+
+    brogue_bridge_note_bolt_end(bridgeBolt, listOfCoordinates, i < numCells ? i : numCells - 1); // Brogue Delver
 
     if (!fastForward) {
         refreshDungeonCell((pos){ x, y });

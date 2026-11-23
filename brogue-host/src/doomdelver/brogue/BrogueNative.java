@@ -200,6 +200,24 @@ public final class BrogueNative {
     /** The text of the last action's event {@code index} (a bolt's name), or null. */
     public static native String turnEventText(int index);
 
+    /** {@link #sidebar} row kinds. */
+    public static final int SIDEBAR_TITLE = 0, SIDEBAR_BAR = 1, SIDEBAR_TEXT = 2;
+
+    /**
+     * Brogue's sidebar rows for the player ({@link #PLAYER_ENTITY_ID}) or a creature the player
+     * can see: "kind\tred\tgreen\tblue\tamount\tmaximum\ttext" each; null if it isn't shown.
+     */
+    public static native String[] sidebar(long entityId);
+
+    /** {@link #inspectCell} kinds. */
+    public static final int LOOK_UNEXPLORED = 0, LOOK_TERRAIN = 1, LOOK_PLAYER = 2, LOOK_CREATURE = 3, LOOK_ITEM = 4;
+
+    /**
+     * Brogue's look at a cell: {kind, title, summary, detail}. The summary is Brogue's one-line
+     * description; the detail is the full text for a creature or item. Null on error.
+     */
+    public static native String[] inspectCell(int x, int y);
+
     /** Brogue's enum name for a tile type ({@code "WALL"}, {@code "TORCH_WALL"}…), or null. */
     public static native String tileTypeName(int id);
 

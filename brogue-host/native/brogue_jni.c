@@ -687,6 +687,68 @@ JNIEXPORT jint JNICALL Java_doomdelver_brogue_BrogueNative_copyLight(JNIEnv *env
     return (jint) count;
 }
 
+/* A Java string from bridge text (ASCII; anything else becomes '?', as NewStringUTF wants modified UTF-8). */
+static jstring asciiString(JNIEnv *env, const char *text, size_t capacity) {
+    char copy[BROGUE_BRIDGE_LOOK_DETAIL_LENGTH];
+    size_t i;
+    if (capacity > sizeof(copy)) {
+        capacity = sizeof(copy);
+    }
+    for (i = 0; i + 1 < capacity && text[i] != '\0'; i++) {
+        copy[i] = (text[i] & 0x80) ? '?' : text[i];
+    }
+    copy[i] = '\0';
+    return (*env)->NewStringUTF(env, copy);
+}
+
+/*
+ * Brogue's sidebar rows for the player (id 1) or a creature the player can see, one string per
+ * row: "kind<TAB>red<TAB>green<TAB>blue<TAB>amount<TAB>maximum<TAB>text". Null if not shown.
+ */
+JNIEXPORT jobjectArray JNICALL Java_doomdelver_brogue_BrogueNative_sidebar(JNIEnv *env, jclass cls, jlong entityId) {
+    static BrogueBridgeSidebarRow rows[BROGUE_BRIDGE_MAX_SIDEBAR_ROWS];
+    jobjectArray out;
+    int32_t count, i;
+    (void) cls;
+    count = brogue_bridge_sidebar((uint64_t) entityId, rows, BROGUE_BRIDGE_MAX_SIDEBAR_ROWS);
+    if (count < 0) {
+        return NULL;
+    }
+    out = (*env)->NewObjectArray(env, (jsize) count, (*env)->FindClass(env, "java/lang/String"), NULL);
+    for (i = 0; i < count; i++) {
+        char line[BROGUE_BRIDGE_SIDEBAR_TEXT_LENGTH + 96];
+        char text[BROGUE_BRIDGE_SIDEBAR_TEXT_LENGTH];
+        memcpy(text, rows[i].text, sizeof(text));
+        text[sizeof(text) - 1] = '\0';
+        snprintf(line, sizeof(line), "%u\t%u\t%u\t%u\t%ld\t%ld\t%s", rows[i].kind, rows[i].red, rows[i].green,
+                 rows[i].blue, (long) rows[i].amount, (long) rows[i].maximum, text);
+        (*env)->SetObjectArrayElement(env, out, i, asciiString(env, line, sizeof(line)));
+    }
+    return out;
+}
+
+/*
+ * Brogue's look at a cell (what hovering the mouse over it shows in Brogue): {kind, title,
+ * summary, detail}, kind being BrogueBridgeLookKind as a number. Summary is Brogue's one-line
+ * description ("you see a jackal."); detail is the full text for a creature or item. Null on error.
+ */
+JNIEXPORT jobjectArray JNICALL Java_doomdelver_brogue_BrogueNative_inspectCell(JNIEnv *env, jclass cls, jint x, jint y) {
+    static BrogueBridgeLookResult look;
+    jobjectArray out;
+    char kind[16];
+    (void) cls;
+    if (brogue_bridge_inspect_cell(x, y, &look) != BROGUE_BRIDGE_OK) {
+        return NULL;
+    }
+    out = (*env)->NewObjectArray(env, 4, (*env)->FindClass(env, "java/lang/String"), NULL);
+    snprintf(kind, sizeof(kind), "%d", (int) look.kind);
+    (*env)->SetObjectArrayElement(env, out, 0, (*env)->NewStringUTF(env, kind));
+    (*env)->SetObjectArrayElement(env, out, 1, asciiString(env, look.title, sizeof(look.title)));
+    (*env)->SetObjectArrayElement(env, out, 2, asciiString(env, look.summary, sizeof(look.summary)));
+    (*env)->SetObjectArrayElement(env, out, 3, asciiString(env, look.detail, sizeof(look.detail)));
+    return out;
+}
+
 /* --- Save and load: Brogue's own .broguesave format, through brogue_bridge_persistence --- */
 
 /* The last persistence answer, and the request (its 4 KB path is kept off the stack). */

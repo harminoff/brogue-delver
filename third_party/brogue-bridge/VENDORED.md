@@ -30,6 +30,12 @@ outputs and Brogue's tile art, which the bridge doesn't use) and a run-history t
   - An unidentified bolt is recorded as Brogue draws it: grey, named "bolt", no flags.
   - The hooks only record; Brogue's game state and random numbers are untouched. The same
     walks gave the same state fingerprints before and after.
+- `brogue_bridge_sidebar` (`src/brogue/BrogueBridge.h`, `BrogueBridge.c`, exported in
+  `tools/brogue-bridge.def`): the rows Brogue's sidebar shows for the player or a creature the
+  player can see, following `printMonsterInfo` in `IO.c` (name, health, nutrition, status bars
+  with time left, strength and armour, gold, stealth range, a monster's state). It reads only and
+  uses no random numbers; where Brogue would make up hallucinated names and states, it leaves
+  them out.
 
 To update it, copy the same way from a newer Project Broom checkout, rebuild, re-run the host's
 tests, and update the table above.

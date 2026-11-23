@@ -1641,6 +1641,228 @@ int32_t brogue_bridge_copy_light(int16_t *out, uint32_t outCapacity) {
     return i;
 }
 
+/* Brogue Delver addition: brogue_bridge_sidebar (see BrogueBridge.h). Follows printMonsterInfo
+ * in IO.c line for line, writing rows instead of drawing; reads only. */
+static creature *creatureForEntityId(uint64_t id) {
+    creatureIterator it;
+    creature *pointer = NULL;
+    size_t i;
+    if (id == BROGUE_BRIDGE_PLAYER_ENTITY_ID) {
+        return &player;
+    }
+    for (i = 0; i < creatureIdentityCount; i++) {
+        if (creatureIdentities[i].id == id) {
+            pointer = creatureIdentities[i].pointer;
+            break;
+        }
+    }
+    if (pointer == NULL) {
+        return NULL;
+    }
+    it = iterateCreatures(monsters); /* only a creature still on this depth */
+    while (hasNextCreature(it)) {
+        if (nextCreature(&it) == pointer) {
+            return pointer;
+        }
+    }
+    return NULL;
+}
+
+static BrogueBridgeSidebarRow *sidebarRow(BrogueBridgeSidebarRow *out, uint32_t capacity, uint32_t *count,
+                                          BrogueBridgeSidebarRowKind kind, const char *text, const color *c) {
+    BrogueBridgeSidebarRow *row;
+    int channel[3];
+    int i;
+    if (*count >= capacity) {
+        return NULL;
+    }
+    row = &out[(*count)++];
+    memset(row, 0, sizeof(*row));
+    row->kind = (uint8_t) kind;
+    copyText(row->text, sizeof(row->text), text);
+    if (c != NULL) {
+        channel[0] = c->red;
+        channel[1] = c->green;
+        channel[2] = c->blue;
+        for (i = 0; i < 3; i++) {
+            channel[i] = channel[i] * 255 / 100;
+            channel[i] = channel[i] < 0 ? 0 : (channel[i] > 255 ? 255 : channel[i]);
+        }
+        row->red = (uint8_t) channel[0];
+        row->green = (uint8_t) channel[1];
+        row->blue = (uint8_t) channel[2];
+    }
+    return row;
+}
+
+static void sidebarBar(BrogueBridgeSidebarRow *out, uint32_t capacity, uint32_t *count,
+                       const char *label, long amount, long maximum, const color *fill) {
+    BrogueBridgeSidebarRow *row = sidebarRow(out, capacity, count, BROGUE_SIDEBAR_BAR, label, fill);
+    if (row != NULL) {
+        row->amount = (int32_t) amount;
+        row->maximum = (int32_t) maximum;
+    }
+}
+
+int32_t brogue_bridge_sidebar(uint64_t entityId, BrogueBridgeSidebarRow *out, uint32_t capacity) {
+    creature *monst;
+    char buf[COLS * 2], name[COLS * 2];
+    color c;
+    short percent, i;
+    uint32_t count = 0;
+    boolean hallucinating;
+
+    if (out == NULL || !bridgeInitialized || !bridgeGameStarted || bridgePhase == BROGUE_SESSION_LOADING) {
+        return -1;
+    }
+    monst = creatureForEntityId(entityId);
+    if (monst == NULL || (monst != &player && !canSeeMonster(monst))) {
+        return -1;
+    }
+    hallucinating = player.status[STATUS_HALLUCINATING] && !rogue.playbackOmniscience;
+
+    /* The name. A hallucinating player's view of others would need random names: "something". */
+    if (monst != &player && hallucinating && !player.status[STATUS_TELEPATHIC]) {
+        strcpy(name, "SOMETHING");
+    } else {
+        monsterName(name, monst, false);
+        upperCase(name);
+    }
+    if (monst == &player) {
+        if (player.status[STATUS_INVISIBLE]) {
+            strcat(name, " (invisible)");
+        } else if (playerInDarkness()) {
+            strcat(name, " (dark)");
+        } else if (!(pmapAt(player.loc)->flags & IS_IN_SHADOW)) {
+            strcat(name, " (lit)");
+        }
+    }
+    sidebarRow(out, capacity, &count, BROGUE_SIDEBAR_TITLE, name,
+               monst->info.foreColor != NULL ? monst->info.foreColor : &white);
+
+    if (monst->mutationIndex >= 0 && !hallucinating) {
+        snprintf(buf, sizeof(buf), "(%s)", mutationCatalog[monst->mutationIndex].title);
+        sidebarRow(out, capacity, &count, BROGUE_SIDEBAR_TEXT, buf, mutationCatalog[monst->mutationIndex].textColor);
+    }
+
+    if (monst->info.maxHP > 1 && !(monst->info.flags & MONST_INVULNERABLE)) {
+        if (monst == &player) {
+            c = redBar;
+            applyColorAverage(&c, &blueBar, min(100, 100 * player.currentHP / player.info.maxHP));
+        } else {
+            c = blueBar;
+        }
+        percent = monst->previousHealthPoints <= 0 ? 0
+            : 100 * (monst->currentHP - min(monst->previousHealthPoints, monst->info.maxHP)) / monst->info.maxHP;
+        if (monst->currentHP <= 0) {
+            strcpy(buf, "Dead");
+        } else if (percent != 0) {
+            snprintf(buf, sizeof(buf), "Health (%s%i%%)", percent > 0 ? "+" : "", percent);
+        } else {
+            strcpy(buf, "Health");
+        }
+        sidebarBar(out, capacity, &count, buf, monst->currentHP, monst->info.maxHP, &c);
+    }
+
+    if (monst == &player) {
+        if (player.status[STATUS_NUTRITION] > HUNGER_THRESHOLD) {
+            sidebarBar(out, capacity, &count, "Nutrition", player.status[STATUS_NUTRITION], STOMACH_SIZE, &blueBar);
+        } else if (player.status[STATUS_NUTRITION] > WEAK_THRESHOLD) {
+            sidebarBar(out, capacity, &count, "Nutrition (Hungry)", player.status[STATUS_NUTRITION], STOMACH_SIZE, &blueBar);
+        } else if (player.status[STATUS_NUTRITION] > FAINT_THRESHOLD) {
+            sidebarBar(out, capacity, &count, "Nutrition (Weak)", player.status[STATUS_NUTRITION], STOMACH_SIZE, &blueBar);
+        } else if (player.status[STATUS_NUTRITION] > 0) {
+            sidebarBar(out, capacity, &count, "Nutrition (Faint)", player.status[STATUS_NUTRITION], STOMACH_SIZE, &blueBar);
+        } else {
+            sidebarRow(out, capacity, &count, BROGUE_SIDEBAR_TEXT, "STARVING", &badMessageColor);
+        }
+    }
+
+    if (!hallucinating || monst == &player) {
+        for (i = 0; i < NUMBER_OF_STATUS_EFFECTS; i++) {
+            if (monst->status[i] <= 0) {
+                continue;
+            }
+            if (i == STATUS_WEAKENED) {
+                snprintf(buf, sizeof(buf), "%s%i", statusEffectCatalog[STATUS_WEAKENED].name, monst->weaknessAmount);
+                sidebarBar(out, capacity, &count, buf, monst->status[i], monst->maxStatus[i], &redBar);
+            } else if (i == STATUS_LEVITATING) {
+                sidebarBar(out, capacity, &count, monst == &player ? "Levitating" : "Flying",
+                           monst->status[i], monst->maxStatus[i], &redBar);
+            } else if (i == STATUS_POISONED) {
+                const char *poison = monst->status[i] * monst->poisonAmount >= monst->currentHP ? "Fatal Poison" : "Poisoned";
+                if (monst->poisonAmount == 1) {
+                    snprintf(buf, sizeof(buf), "%s", poison);
+                } else {
+                    snprintf(buf, sizeof(buf), "%s (x%i)", poison, monst->poisonAmount);
+                }
+                sidebarBar(out, capacity, &count, buf, monst->status[i], monst->maxStatus[i], &redBar);
+            } else if (statusEffectCatalog[i].name[0]) {
+                sidebarBar(out, capacity, &count, statusEffectCatalog[i].name, monst->status[i], monst->maxStatus[i], &redBar);
+            }
+        }
+        if (posEq(monst->targetCorpseLoc, monst->loc)) {
+            sidebarBar(out, capacity, &count, monsterText[monst->info.monsterID].absorbStatus,
+                       monst->corpseAbsorptionCounter, 20, &redBar);
+        }
+    }
+
+    if (monst == &player) {
+        if (!rogue.armor || (rogue.armor->flags & ITEM_IDENTIFIED) || rogue.playbackOmniscience) {
+            snprintf(buf, sizeof(buf), "Str: %i  Armor: %i", rogue.strength - player.weaknessAmount, displayedArmorValue());
+        } else {
+            snprintf(buf, sizeof(buf), "Str: %i  Armor: %i?", rogue.strength - player.weaknessAmount,
+                     max(0, armorValueIfUnenchanted(rogue.armor) - player.status[STATUS_DONNING]));
+        }
+        sidebarRow(out, capacity, &count, BROGUE_SIDEBAR_TEXT, buf, player.status[STATUS_WEAKENED] ? &red : &gray);
+        if (rogue.gold) {
+            snprintf(buf, sizeof(buf), "Gold: %li", (long) rogue.gold);
+            sidebarRow(out, capacity, &count, BROGUE_SIDEBAR_TEXT, buf, &gray);
+        }
+        c = playerInShadowColor;
+        percent = (rogue.stealthRange - 2) * 100 / 28;
+        applyColorAverage(&c, &black, percent);
+        applyColorAugment(&c, &playerInLightColor, percent);
+        snprintf(buf, sizeof(buf), "Stealth range: %i", rogue.stealthRange);
+        sidebarRow(out, capacity, &count, BROGUE_SIDEBAR_TEXT, buf, &c);
+    } else {
+        if (monst->wasNegated && monst->newPowerCount == monst->totalPowerCount && !hallucinating) {
+            sidebarRow(out, capacity, &count, BROGUE_SIDEBAR_TEXT, "Negated", &pink);
+        }
+        if (!(monst->info.flags & MONST_INANIMATE) && !hallucinating) {
+            const char *state = NULL;
+            if (monst->bookkeepingFlags & MB_CAPTIVE) {
+                state = "(Captive)";
+            } else if ((monst->info.flags & MONST_RESTRICTED_TO_LIQUID)
+                       && !cellHasTMFlag(monst->loc, TM_ALLOWS_SUBMERGING)) {
+                state = "(Helpless)";
+            } else if (monst->creatureState == MONSTER_SLEEPING) {
+                state = "(Sleeping)";
+            } else if (monst->creatureState == MONSTER_ALLY) {
+                state = "(Ally)";
+            } else if (monst->creatureState == MONSTER_FLEEING) {
+                state = "(Fleeing)";
+            } else if (monst->creatureState == MONSTER_WANDERING) {
+                if ((monst->bookkeepingFlags & MB_FOLLOWER) && monst->leader && (monst->leader->info.flags & MONST_IMMOBILE)) {
+                    state = "(Worshiping)";
+                } else if ((monst->bookkeepingFlags & MB_FOLLOWER) && monst->leader && (monst->leader->bookkeepingFlags & MB_CAPTIVE)) {
+                    state = "(Guarding)";
+                } else {
+                    state = "(Wandering)";
+                }
+            } else if (monst->ticksUntilTurn > max(0, player.ticksUntilTurn) + player.movementSpeed) {
+                state = "(Off balance)";
+            } else if (monst->creatureState == MONSTER_TRACKING_SCENT) {
+                state = "(Hunting)";
+            }
+            if (state != NULL) {
+                sidebarRow(out, capacity, &count, BROGUE_SIDEBAR_TEXT, state, &gray);
+            }
+        }
+    }
+    return (int32_t) count;
+}
+
 BrogueBridgeResult brogue_bridge_get_state(BrogueBridgeState *outState) {
     if (outState == NULL) {
         return BROGUE_BRIDGE_INVALID_STATE;

@@ -741,6 +741,31 @@ BrogueBridgeResult brogue_bridge_get_state(BrogueBridgeState *outState);
  * Three values per cell (red, green, blue), row by row (x fastest). outCapacity is the number
  * of int16 values out can hold. Returns the number of cells written, or -1. */
 int32_t brogue_bridge_copy_light(int16_t *out, uint32_t outCapacity);
+
+/* Brogue Delver addition (not in Project Broom): the rows Brogue's sidebar shows for one
+ * creature (printMonsterInfo in IO.c), in order: its name (the player's with "(lit)", "(dark)"
+ * or "(invisible)"), a mutation, health, nutrition (the player), one bar per status effect with
+ * its time left, then strength and armour, gold and stealth range (the player), or negation and
+ * what it is doing (a monster: sleeping, hunting, fleeing, ally, captive...). entityId is
+ * BROGUE_BRIDGE_PLAYER_ENTITY_ID or a creature the player can see. Reads only: no random numbers
+ * (a hallucinating player's monster states are left out rather than made up). Returns the rows
+ * written, or -1 if that creature isn't shown. */
+#define BROGUE_BRIDGE_SIDEBAR_TEXT_LENGTH 64u
+#define BROGUE_BRIDGE_MAX_SIDEBAR_ROWS 40u
+typedef enum BrogueBridgeSidebarRowKind {
+    BROGUE_SIDEBAR_TITLE = 0,
+    /* amount out of maximum, filled in the row's colour */
+    BROGUE_SIDEBAR_BAR,
+    /* a line of text in the row's colour */
+    BROGUE_SIDEBAR_TEXT
+} BrogueBridgeSidebarRowKind;
+typedef struct BrogueBridgeSidebarRow {
+    uint8_t kind;
+    uint8_t red, green, blue;
+    int32_t amount, maximum;
+    char text[BROGUE_BRIDGE_SIDEBAR_TEXT_LENGTH];
+} BrogueBridgeSidebarRow;
+int32_t brogue_bridge_sidebar(uint64_t entityId, BrogueBridgeSidebarRow *out, uint32_t capacity);
 BrogueBridgeResult brogue_bridge_get_monster_catalog(BrogueBridgeMonsterCatalog *outCatalog);
 BrogueBridgeResult brogue_bridge_perform_action(BrogueBridgeAction action,
                                                  BrogueBridgeTurnResult *outResult);

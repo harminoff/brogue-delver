@@ -19,3 +19,4 @@ EXPORTS
     brogue_bridge_command_name
     brogue_bridge_persistence
     brogue_bridge_copy_light
+    brogue_bridge_sidebar

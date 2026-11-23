@@ -15,6 +15,8 @@ Runs Brogue CE as the gameplay authority inside the installed Delver. Brogue dec
 | `src/doomdelver/brogue/BrogueStairs.java` | Delver's stairs look on Brogue's stairs; only Brogue changes depth |
 | `src/doomdelver/brogue/BrogueInventoryOverlay.java`, `BrogueText.java` | Brogue's inventory window: browse, item actions, and Brogue's "choose an item" questions |
 | `src/doomdelver/brogue/BrogueFire.java` | Delver's fire look where Brogue says it's burning, with Delver's fire rules switched off |
+| `src/doomdelver/brogue/BrogueSidebar.java`, `BrogueLookOverlay.java` | Brogue's sidebar in the HUD (you and the creatures in view), the look line under the crosshair, and Brogue's full description of what you look at (L) |
+| `src/doomdelver/brogue/BrogueShots.java`, `BrogueShot.java` | Brogue's thrown items and bolts flying along Brogue's paths, with the hits, deaths, moves and dungeon changes they caused shown when they arrive |
 | `src/doomdelver/brogue/BrogueLooks.java` | Looks for Brogue's set-piece tiles built from Delver's meshes and sprites: levers, crystal, braziers, portals, webs, nets, chains |
 | `src/doomdelver/brogue/BrogueGameApplication.java`, `BrogueGameOverScreen.java` | Delver's application with Brogue's save hooked in, and its game over screen with Brogue's cause of death and score |
 | `src/doomdelver/brogue/BrogueSteamApi.java` | Delver's Steam layer without Workshop mods or Delver achievements |
@@ -37,10 +39,14 @@ Runs Brogue CE as the gameplay authority inside the installed Delver. Brogue dec
                                                                #    continue = start the slot again; a death goes through the game over screen
                                                                #    and the walk carries on in the next run; lookbook = set every set-piece look
                                                                #    out in front of the player, for a screenshot; lightinfo = log Brogue's light
-                                                               #    around the player)
+                                                               #    around the player; flightpic = the next shot takes a screenshot halfway;
+                                                               #    shotbook = every shot look flying slowly ahead, for a screenshot;
+                                                               #    status = log the HUD's Brogue sidebar and look line; lookshot = press L,
+                                                               #    screenshot Brogue's description, close it)
 .\tools\run-brogue-host.ps1 --continue --walk "W,W"            # test: continue the test slot's saved game instead of starting a new one
 .\tools\run-brogue-host.ps1 --seed 1 --keys "W*3,A,face:W,S" --expect "38,23"   # test: real key presses
 .\tools\run-brogue-host.ps1 --probe                            # self-test of the host itself
+.\tools\run-brogue-host.ps1 --find-items "1-400:potion"        # test: items lying on depth 1 by seed (default: staffs and wands), no Delver
 ```
 
 The test modes play in Delver's third save slot (`--slot 2` by default) and clear it first, except with `--continue`. They exit by closing the window, which saves the game there.
@@ -51,6 +57,9 @@ The test modes play in Delver's third save slot (`--slot 2` by default) and clea
 - I opens Brogue's inventory.
   - Press a letter to select an item, then e (equip), r (remove), a (eat/drink/read/use), t (throw), z (zap) or d (drop).
   - Throwing and zapping aim along your view, snapping to a nearby monster. E fires and Q cancels.
+- Thrown items and bolts (yours and monsters') fly along Brogue's path. The next action waits until they arrive, usually a fraction of a second; a key pressed meanwhile is kept.
+- Brogue's sidebar sits top left: you (health, nutrition, status effects with their time left, strength and armour, gold, stealth range), then the creatures in view, nearest first, with what each is doing.
+- The line above the bottom of the screen is Brogue's description of what the crosshair is on. L opens Brogue's full description of it (for a monster: how often it hits, how many hits it takes either way); L or Esc closes it.
 - When Brogue asks something ("Dive into the depths?"), Y answers yes and N, or any other key, answers no.
 - When Brogue asks you to choose an item ("Enchant what?"), the inventory opens listing only the items it offers.
 - Walk into stairs to take them.

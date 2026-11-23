@@ -7,6 +7,8 @@ Status: 2026-11-22. We chose **faithful Brogue rules**. Milestones 0–6 are don
 - Brogue's monsters and floor items are drawn with Delver stand-in sprites.
 - Stairs and falls take you between depths.
 - Brogue's inventory and item commands work, including throwing and zapping with aim.
+- Thrown items and bolts fly along Brogue's paths, and their hits show when they arrive.
+- Brogue's sidebar (you and the creatures in view) is in the HUD, and Brogue describes whatever you look at.
 - Terrain changes, fire and gas are shown.
 
 See [Chosen route](#chosen-route-a-brogue-host-inside-the-shipped-delver).
@@ -569,7 +571,48 @@ Three bugs turned up and were fixed:
   - A vault gets one even where a wall torch already reaches, at normal strength there.
   - Lower ceilings keep the old fill light.
   - Seed 1's start room, east side, far room and lake-side room now show their vaults lit top to bottom (91 lights on depth 1, was 89). The walks stayed in sync; light changes nothing Brogue sees.
-- No projectile or bolt visuals: throws and zaps show only Brogue's messages and their results.
+
+**Bolts and thrown items in flight** (`BrogueShots`, `BrogueShot`; 2026-11-23). Brogue resolves a throw or a zap at once. The host now shows it flying along Brogue's own path, in the order Brogue resolved it. It is only a picture: fingerprints are unchanged.
+- **Thrown items.** The bridge already reported each cell a thrown item passes, where it hit, and where Brogue put it down.
+  - The flying copy has the item's own picture and tumbles in an arc; darts and javelins fly straight, drawn as Delver draws its arrows.
+  - It stops at a wall's face and hops back to where Brogue drops it; its floor picture appears when it lands.
+  - A potion that breaks scatters glass in its colour, with Delver's breaking-pottery sound.
+- **Bolts.** Brogue's `zap()` reported nothing, so the vendored bridge has a new event, `BROGUE_EVENT_BOLT` (recorded in `third_party/brogue-bridge/VENDORED.md`; it reads only).
+  - `zap()` opens it when the bolt is fired, so it comes before the hits it causes. It notes each bounce, and fills in the last cell reached when the bolt stops.
+  - The event carries the caster, up to 4 bounce corners, Brogue's colours, flags, effect and name, and whether the player could see any of the path. Bolts the player couldn't see aren't shown.
+  - An unidentified staff's or wand's bolt is plain grey with no name or flags, as Brogue draws it, so the look gives nothing away.
+- **Looks**, from Delver's own particles, sprites and sounds:
+  - a spell is a glowing head in Brogue's colour, with a trail of motes and a moving light, ending in a burst and a ring of light;
+  - fire has flames and wisps of smoke; lightning and sparks crackle and fly twice as fast;
+  - arrows and darts are Delver's arrow; webs, blinks (and a whip's lash) and creeping vines have their own;
+  - a bolt that ends in a wall bursts on the wall's face; a turret's bolt starts on its wall's face.
+- **Timing.**
+  - Brogue's hits and deaths, creature moves Brogue made after a shot, and what the shot did to the dungeon (fire, gas, dug walls, light) all show when the shot arrives. A woken jackal stays where the dart hit it until the dart gets there.
+  - A turn's shots are sped up to fit in 1.2 s. The next action waits for them, as Brogue pauses for its bolt animations; a key pressed meanwhile is kept.
+  - No motes are drawn within 0.9 of the player's eye, so your own bolts don't fill the view.
+- **How it was checked.** All walks had 0 steps out of sync. Test-only walk tokens: `flightpic` (the next shot takes a screenshot halfway) and `shotbook` (every look fanned out in front of the player). A test-only `--find-items FIRST-LAST[:kind]` lists items on depth 1 by seed, to pick seeds.
+  - Seed 1: darts thrown over open floor, and into a wall, with the hop to where Brogue dropped the dart.
+  - Seed 32: staffs of firebolt and lightning, unidentified (grey) and identified (fire); darts and a firebolt at a sleeping jackal, which woke, moved in after the dart arrived, and died when the bolt did.
+  - Seed 11: a thrown potion of caustic gas; the cloud appears when it shatters.
+  - The same walks on the build from before this change gave the same fingerprints: seed 1 down and up (`b1058acb…`), the seed 32 jackal (`febae51d…`). 121 fps with shots flying.
+- **Not seen in play yet:** monster bolts (spark turrets, goblin conjurers, centaurs' arrows, spiders' webs). They first appear deeper down; they take the same path through the code as the player's bolts. Brogue's messages still show when the turn arrives, before the shot lands.
+
+**Brogue's sidebar and look** (`BrogueSidebar`, `BrogueLookOverlay`; 2026-11-23). It all reads Brogue; fingerprints are unchanged.
+- **The sidebar** sits top left in Delver's HUD, sized in Delver's own UI units:
+  - "Depth N", then your entry: your name with "(lit)", "(dark)" or "(invisible)"; health (with Brogue's "+N%" or "−N%" change); nutrition (Hungry, Weak, Faint, STARVING); a bar for each status effect with its time left (burning, poisoned or fatal poison, levitating, hasted, weakened, and so on); strength and armour ("?" while the armour is unidentified); gold; stealth range.
+  - Then the creatures in view, nearest first (up to 4): name in Brogue's colour, mutation, health, status bars, "Negated", and what it is doing (sleeping, hunting, wandering, fleeing, ally, captive, guarding, off balance…).
+  - A new read-only call in the vendored bridge, `brogue_bridge_sidebar`, writes these rows following Brogue's own `printMonsterInfo` (`VENDORED.md`). It uses no random numbers: while you hallucinate, other creatures are "Something" and their state is left out, where Brogue would make them up.
+  - It refreshes once a turn's shots have landed, so it doesn't run ahead of what you see.
+- **The look line**, above the bottom of the screen, is Brogue's one-line description of the cell under the crosshair ("The jackal is sleeping in grass-like fungus."), from the bridge's existing `brogue_bridge_inspect_cell`. The crosshair's line stops at the first wall, closed door, creature, floor or ceiling it meets.
+- **L** opens Brogue's full description of that cell: for a monster, its flavour text, its chance to hit you and hits to kill you, yours against it, and its abilities; for an item, Brogue's item text.
+- **How it was checked.** Walk tokens `status` (logs the sidebar and look line) and `lookshot` (presses L and takes a screenshot).
+  - Seed 32: the sleeping jackal shows "(Sleeping)", then after a dart "Health 5/8, (Hunting)"; its look text and full description came out as Brogue's. Catching fire showed "You (lit)", "Burning 7/7" and stealth range 14.
+  - Seed 11: caustic gas showed "Health (−6%)". In this Brogue, caustic gas damages directly rather than poisoning, so no Poisoned bar, as in Brogue's own sidebar.
+  - Seed 1: one panel after quitting and continuing, and Depth 2 after the stairs.
+  - The same walk on the build from before gave the same fingerprint (`38cafa5d…`), with the sidebar and look refreshing throughout.
+- **Not yet:** Brogue's sidebar also lists items in view; this one doesn't. Telepathically sensed creatures aren't listed (only those shown directly, as the stand-ins are).
+
+**Still open:**
 - Delver's hand shows no weapon, and Delver's hotbar stays empty.
 - The window's mouse clicks call the same code as the letter keys, but no test clicked them.
 - Gamepad input is untested.

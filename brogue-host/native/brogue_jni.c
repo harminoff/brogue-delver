@@ -24,7 +24,7 @@ enum {
     TURN_SIZE = 13,
     CREATURE_STRIDE = 12,
     ITEM_STRIDE = 14,
-    EVENT_STRIDE = 10,
+    EVENT_STRIDE = 20,
     RESULT_BAD_ARGUMENT = -1
 };
 
@@ -571,7 +571,9 @@ JNIEXPORT jstring JNICALL Java_doomdelver_brogue_BrogueNative_monsterName(JNIEnv
 
 /*
  * Events of the last action, EVENT_STRIDE longs each: type, entity id, source entity id,
- * target entity id, amount, flags, x, y, to x, to y. Returns the count, or <0.
+ * target entity id, amount, flags, x, y, to x, to y, from x, from y, item id, item category,
+ * item kind, and five fields whose meaning depends on the type (BROGUE_EVENT_BOLT: corners,
+ * back colour, fore colour, bolt flags, magnitude). Returns the count, or <0.
  */
 JNIEXPORT jint JNICALL Java_doomdelver_brogue_BrogueNative_copyTurnEvents(JNIEnv *env, jclass cls, jlongArray out) {
     uint32_t i, count;
@@ -596,9 +598,36 @@ JNIEXPORT jint JNICALL Java_doomdelver_brogue_BrogueNative_copyTurnEvents(JNIEnv
         row[7] = e->y;
         row[8] = e->toX;
         row[9] = e->toY;
+        row[10] = e->fromX;
+        row[11] = e->fromY;
+        row[12] = (jlong) e->itemId;
+        row[13] = e->itemCategory;
+        row[14] = e->itemKind;
+        row[15] = (jlong) e->beforeCellFlags;
+        row[16] = (jlong) e->afterCellFlags;
+        row[17] = (jlong) e->beforeTerrainFlags;
+        row[18] = (jlong) e->afterTerrainFlags;
+        row[19] = e->beforeDungeon;
         (*env)->SetLongArrayRegion(env, out, (jsize) (i * EVENT_STRIDE), EVENT_STRIDE, row);
     }
     return (jint) count;
+}
+
+/* The text of event {@code index} of the last action (a bolt's name, a message), or null. */
+JNIEXPORT jstring JNICALL Java_doomdelver_brogue_BrogueNative_turnEventText(JNIEnv *env, jclass cls, jint index) {
+    char text[BROGUE_BRIDGE_MESSAGE_LENGTH];
+    uint32_t count;
+    (void) cls;
+    if (!lastTurnValid) {
+        return NULL;
+    }
+    count = lastTurn->eventCount < BROGUE_BRIDGE_MAX_EVENTS ? lastTurn->eventCount : BROGUE_BRIDGE_MAX_EVENTS;
+    if (index < 0 || (uint32_t) index >= count || lastTurn->events[index].text[0] == '\0') {
+        return NULL;
+    }
+    memcpy(text, lastTurn->events[index].text, sizeof(text));
+    text[sizeof(text) - 1] = '\0';
+    return (*env)->NewStringUTF(env, text);
 }
 
 JNIEXPORT jstring JNICALL Java_doomdelver_brogue_BrogueNative_tileTypeName(JNIEnv *env, jclass cls, jint id) {

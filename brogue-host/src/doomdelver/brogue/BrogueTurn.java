@@ -10,6 +10,8 @@ public final class BrogueTurn {
     public final String prompt;
     private final long[] events;
     public final int eventCount;
+    /** Each bolt event's name ("lightning"); null for other events. */
+    private final String[] eventTexts;
 
     private BrogueTurn(int action, int result, int[] turn, String[] messages, String prompt, long[] events, int eventCount) {
         this.action = action;
@@ -19,11 +21,22 @@ public final class BrogueTurn {
         this.prompt = prompt;
         this.events = events;
         this.eventCount = eventCount;
+        this.eventTexts = new String[eventCount];
+        for (int i = 0; i < eventCount; i++) {
+            if (event(i, BrogueNative.EV_TYPE) == BrogueNative.EVENT_BOLT) {
+                eventTexts[i] = BrogueNative.turnEventText(i);
+            }
+        }
     }
 
     /** One of the {@code BrogueNative.EV_*} values for event {@code index}. */
     public long event(int index, int field) {
         return events[index * BrogueNative.EVENT_STRIDE + field];
+    }
+
+    /** A bolt event's name ("lightning", "spark", "arrow"), or null. */
+    public String eventText(int index) {
+        return eventTexts[index];
     }
 
     /** Takes the action in Brogue. Call on the thread that drives Brogue (Delver's render thread). */

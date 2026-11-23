@@ -77,12 +77,25 @@ public final class BrogueNative {
             GEM = 1 << 11, KEY = 1 << 12;
 
     /** {@link #copyTurnEvents} layout and the event types used here. */
-    public static final int EVENT_STRIDE = 10;
+    public static final int EVENT_STRIDE = 20;
     public static final int EV_TYPE = 0, EV_ENTITY = 1, EV_SOURCE = 2, EV_TARGET = 3, EV_AMOUNT = 4, EV_FLAGS = 5,
-            EV_X = 6, EV_Y = 7, EV_TO_X = 8, EV_TO_Y = 9;
-    public static final int EVENT_LEVEL_CHANGE_REQUESTED = 11, EVENT_ATTACK_ATTEMPTED = 12, EVENT_ENTITY_DAMAGED = 13,
-            EVENT_ENTITY_DIED = 14;
-    public static final long EVENT_FLAG_ADMINISTRATIVE = 1L << 2, EVENT_FLAG_LEVEL_FALL = 1L << 9;
+            EV_X = 6, EV_Y = 7, EV_TO_X = 8, EV_TO_Y = 9, EV_FROM_X = 10, EV_FROM_Y = 11, EV_ITEM = 12,
+            EV_ITEM_CATEGORY = 13, EV_ITEM_KIND = 14;
+    /** {@link #EVENT_BOLT} fields: bounce corners (4 × 16 bits, x | y << 8), back and fore colour (0xRRGGBB, bit 24 set when present), Brogue's BF_* flags, magnitude. */
+    public static final int EV_BOLT_CORNERS = 15, EV_BOLT_BACK_COLOR = 16, EV_BOLT_FORE_COLOR = 17, EV_BOLT_FLAGS = 18,
+            EV_BOLT_MAGNITUDE = 19;
+    public static final int EVENT_CREATURE_MOVED = 4, EVENT_LEVEL_CHANGE_REQUESTED = 11, EVENT_ATTACK_ATTEMPTED = 12,
+            EVENT_ENTITY_DAMAGED = 13,
+            EVENT_ENTITY_DIED = 14, EVENT_PROJECTILE_MOVED = 17, EVENT_PROJECTILE_IMPACT = 18, EVENT_ITEM_LANDED = 19,
+            EVENT_BOLT = 21;
+    public static final long EVENT_FLAG_ADMINISTRATIVE = 1L << 2, EVENT_FLAG_LEVEL_FALL = 1L << 9, EVENT_FLAG_SEEN = 1L << 10;
+    /** Brogue's bolt effects ({@code BE_*}) in a {@link #EVENT_BOLT}'s {@link #EV_ITEM_CATEGORY}. */
+    public static final int BE_NONE = 0, BE_ATTACK = 1, BE_TELEPORT = 2, BE_SLOW = 3, BE_POLYMORPH = 4, BE_NEGATION = 5,
+            BE_DOMINATION = 6, BE_BECKONING = 7, BE_PLENTY = 8, BE_INVISIBILITY = 9, BE_EMPOWERMENT = 10, BE_DAMAGE = 11,
+            BE_POISON = 12, BE_TUNNELING = 13, BE_BLINKING = 14, BE_ENTRANCEMENT = 15, BE_OBSTRUCTION = 16, BE_DISCORD = 17,
+            BE_CONJURATION = 18, BE_HEALING = 19, BE_HASTE = 20, BE_SHIELDING = 21;
+    /** Brogue's bolt flags ({@code BF_*}) in {@link #EV_BOLT_FLAGS}. */
+    public static final long BF_PASSES_THRU_CREATURES = 1L, BF_FIERY = 1L << 4, BF_ELECTRIC = 1L << 9;
 
     /** {@code BrogueBridgePersistenceOperation} values for {@link #persist}. */
     public static final int PERSIST_CONFIGURE = 0, PERSIST_PROBE = 1, PERSIST_SAVE = 2, PERSIST_LOAD_BEGIN = 3,
@@ -183,6 +196,9 @@ public final class BrogueNative {
 
     /** Fills {@code out} with the last action's events ({@link #EVENT_STRIDE} each); returns the count. */
     public static native int copyTurnEvents(long[] out);
+
+    /** The text of the last action's event {@code index} (a bolt's name), or null. */
+    public static native String turnEventText(int index);
 
     /** Brogue's enum name for a tile type ({@code "WALL"}, {@code "TORCH_WALL"}…), or null. */
     public static native String tileTypeName(int id);

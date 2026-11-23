@@ -69,6 +69,11 @@ public class BrogueLevel extends Level {
     /** Most fire and gas cells shown at once, to keep big fires and clouds cheap. */
     public int maxFires = 48, maxGasCells = 140;
 
+    /** This depth's projectiles in flight and the hits, deaths and landings waiting on them. */
+    private transient BrogueShots shots = new BrogueShots();
+    /** Thrown items still in the air: their floor pictures appear when they land. */
+    private transient Set<Long> landing = new HashSet<Long>();
+
     public BrogueLevel() {
         generated = false;
         spawnMonsters = false;
@@ -97,8 +102,16 @@ public class BrogueLevel extends Level {
     /** Delver marks a level for saving on every tick; this one never is (see {@link #build}). */
     @Override
     public void tick(float delta) {
+        shots().tick(delta / 60f); // before Delver's own tick, so what it spawns ticks this frame
         super.tick(delta);
         needsSaving = false;
+    }
+
+    BrogueShots shots() {
+        if (shots == null) {
+            shots = new BrogueShots();
+        }
+        return shots;
     }
 
     /**
@@ -171,6 +184,8 @@ public class BrogueLevel extends Level {
         gases = new HashMap<Integer, ParticleEmitter>();
         terrainChanges = 0;
         lastTerrainChanges = 0;
+        shots().clear(); // shots from the depth before must not land here
+        landing = new HashSet<Long>();
         lightMap = null; // a new depth: its light and what was seen start over
         lastSeenLight = null;
         seenLight = null;
@@ -593,23 +608,55 @@ public class BrogueLevel extends Level {
      * @param turn the action that led here, for its events; null when there was none
      */
     public void syncFromBrogue(BrogueSnapshot latest, BrogueTurn turn) {
+        BrogueSnapshot before = snapshot;
         snapshot = latest;
         if (latest.depth() != builtDepth) {
             return; // a different depth: BroguePlayer rebuilds the level instead
         }
-        if (cellKeys != null) {
-            updateTerrain(latest);
+        // Shots first, planned on the level as it was (the wall a bolt hits is still standing).
+        BrogueShots.Outcome outcome = shots().play(this, turn, before, latest);
+        landing.addAll(outcome.landing);
+        if (outcome.worldDelay > 0f) {
+            // What the shots did to the dungeon (fire, gas, dug walls, light) shows when they arrive.
+            shots().at(outcome.worldDelay, new Runnable() {
+                @Override
+                public void run() {
+                    if (snapshot != null && snapshot.depth() == builtDepth) {
+                        syncWorld(snapshot); // the newest state, should another turn have come since
+                    }
+                }
+            });
+        } else {
+            syncWorld(latest);
         }
-        syncFire(latest);
-        syncGas(latest);
+        syncCreatures(latest, outcome);
+        syncFloorItems(latest);
+    }
+
+    /** Terrain, fire, gas, doors and light from Brogue's state. */
+    private void syncWorld(BrogueSnapshot s) {
+        if (cellKeys != null) {
+            updateTerrain(s);
+        }
+        syncFire(s);
+        syncGas(s);
         for (BrogueDoor door : doors) {
-            String dungeon = latest.layerName(door.cellX, door.cellY, BrogueNative.C_DUNGEON);
+            String dungeon = s.layerName(door.cellX, door.cellY, BrogueNative.C_DUNGEON);
             door.setBrogueOpen("OPEN_DOOR".equals(dungeon));
         }
-        Set<Long> died = showEvents(turn);
-        syncCreatures(latest, died);
-        syncFloorItems(latest);
-        updateLightMap(latest);
+        updateLightMap(s);
+    }
+
+    /** The proxy shown now for a Brogue creature, or null. */
+    BrogueCreature creatureProxy(long id) {
+        return creatures.get(Long.valueOf(id));
+    }
+
+    /** A thrown item reached the floor: show its floor picture. */
+    void itemLanded(long id) {
+        if (landing.remove(Long.valueOf(id)) && snapshot != null && snapshot.depth() == builtDepth) {
+            syncFloorItems(snapshot);
+        }
     }
 
     // --- Lighting: Brogue's light map ---
@@ -767,39 +814,13 @@ public class BrogueLevel extends Level {
         return c;
     }
 
-    /** Hit effects for this turn's damage; returns the ids Brogue says died in combat. */
-    private Set<Long> showEvents(BrogueTurn turn) {
-        Set<Long> died = new HashSet<Long>();
-        if (turn == null) {
-            return died;
-        }
-        for (int i = 0; i < turn.eventCount; i++) {
-            int type = (int) turn.event(i, BrogueNative.EV_TYPE);
-            long target = turn.event(i, BrogueNative.EV_TARGET);
-            if (type == BrogueNative.EVENT_ENTITY_DAMAGED && turn.event(i, BrogueNative.EV_AMOUNT) > 0) {
-                if (target == BrogueNative.PLAYER_ENTITY_ID) {
-                    Player player = Game.instance != null ? Game.instance.player : null;
-                    if (player != null) {
-                        player.hitEffect(this, Weapon.DamageType.PHYSICAL);
-                        player.shake(2.5f);
-                    }
-                } else if (creatures.containsKey(target)) {
-                    creatures.get(target).showHit(this);
-                }
-            } else if (type == BrogueNative.EVENT_ENTITY_DIED
-                    && (turn.event(i, BrogueNative.EV_FLAGS) & BrogueNative.EVENT_FLAG_ADMINISTRATIVE) == 0) {
-                died.add(target);
-            }
-        }
-        return died;
-    }
-
     /**
      * One proxy per creature Brogue shows directly. A proxy appears where Brogue first shows the
      * creature, glides as it moves, and goes when Brogue stops showing it (out of sight) or it
-     * dies (with Delver's death visuals).
+     * dies (with Delver's death visuals, when the shot that killed it arrives).
      */
-    private void syncCreatures(BrogueSnapshot s, Set<Long> died) {
+    private void syncCreatures(BrogueSnapshot s, BrogueShots.Outcome outcome) {
+        Set<Long> died = outcome.died;
         Set<Long> shown = new HashSet<Long>();
         for (int i = 0; i < s.creatureCount; i++) {
             long id = s.creature(i, BrogueNative.CR_ID);
@@ -828,7 +849,21 @@ public class BrogueLevel extends Level {
                 SpawnEntity(c);
                 creatures.put(id, c);
             } else {
-                c.moveTo(this, x, y);
+                Float delay = outcome.moveDelay.get(id);
+                if (delay == null || delay.floatValue() <= 0f) {
+                    c.moveTo(this, x, y);
+                } else { // it moved after a shot: it waits for the shot to arrive
+                    final BrogueCreature mover = c;
+                    final int toX = x, toY = y;
+                    shots().at(delay.floatValue(), new Runnable() {
+                        @Override
+                        public void run() {
+                            if (mover.isActive) {
+                                mover.moveTo(BrogueLevel.this, toX, toY);
+                            }
+                        }
+                    });
+                }
             }
             shown.add(id);
         }
@@ -837,7 +872,20 @@ public class BrogueLevel extends Level {
             Map.Entry<Long, BrogueCreature> e = it.next();
             if (!shown.contains(e.getKey())) {
                 if (died.contains(e.getKey())) {
-                    e.getValue().showDeath(this);
+                    final BrogueCreature dying = e.getValue();
+                    Float delay = outcome.deathDelay.get(e.getKey());
+                    if (delay == null || delay.floatValue() <= 0f) {
+                        dying.showDeath(this);
+                    } else {
+                        shots().at(delay.floatValue(), new Runnable() {
+                            @Override
+                            public void run() {
+                                if (dying.isActive) {
+                                    dying.showDeath(BrogueLevel.this);
+                                }
+                            }
+                        });
+                    }
                 } else {
                     e.getValue().isActive = false;
                 }
@@ -863,6 +911,9 @@ public class BrogueLevel extends Level {
             }
             onFloor.add(id);
             BrogueFloorItem item = floorItems.get(id);
+            if (item == null && landing != null && landing.contains(id)) {
+                continue; // still in the air (BrogueShots shows it landing)
+            }
             if (item == null) {
                 item = BrogueFloorItem.create(BrogueStandIns.item((int) s.item(i, BrogueNative.IT_CATEGORY),
                         (int) s.item(i, BrogueNative.IT_KIND), (int) s.item(i, BrogueNative.IT_POTION_COLOR)));
@@ -1001,8 +1052,15 @@ public class BrogueLevel extends Level {
         return t != null && !t.renderSolid;
     }
 
-    /** True when no creature proxy is still gliding to Brogue's latest cell. */
+    /**
+     * True when no creature proxy is still gliding to Brogue's latest cell and no shot, or the
+     * hit, death, move or landing waiting on one, is still to show. Like Brogue pausing for its
+     * bolt animations, the next action waits for this (a key pressed meanwhile is kept).
+     */
     public boolean isSettled() {
+        if (shots().busy()) {
+            return false;
+        }
         for (BrogueCreature c : creatures.values()) {
             if (c.isActive && c.isGliding()) {
                 return false;
@@ -1061,6 +1119,9 @@ public class BrogueLevel extends Level {
             items++;
             floor.add(id);
             BrogueFloorItem item = floorItems.get(id);
+            if (item == null && landing != null && landing.contains(id)) {
+                continue; // thrown and still in the air: it appears when it lands
+            }
             if (item == null || item.cellX != s.item(i, BrogueNative.IT_X) || item.cellY != s.item(i, BrogueNative.IT_Y)) {
                 itemProblems++;
             }

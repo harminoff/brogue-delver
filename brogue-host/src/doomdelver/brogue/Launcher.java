@@ -111,6 +111,10 @@ public final class Launcher {
             } else if ("--screenshot".equals(arg) && i + 1 < args.length) {
                 screenshot = new File(args[++i]).getAbsolutePath();
                 autostart = true;
+            } else if ("--find-items".equals(arg) && i + 1 < args.length) {
+                log("Brogue bridge API v" + loadAndCheckApi());
+                findItems(args[++i]);
+                return;
             } else {
                 delverArgs.add(arg);
             }
@@ -149,6 +153,40 @@ public final class Launcher {
                 }
             });
         }
+    }
+
+    /**
+     * Test only: {@code --find-items FIRST-LAST[:potion|scroll|weapon|staff|wand]} starts each
+     * seed's game in Brogue (no Delver) and lists the items of that kind (default: staffs and
+     * wands) lying on depth 1, with how far they are from the start, for picking test seeds.
+     */
+    private static void findItems(String spec) {
+        String[] parts = spec.split(":");
+        String[] ends = parts[0].split("-");
+        long first = Long.parseLong(ends[0]), last = Long.parseLong(ends[ends.length - 1]);
+        long wanted = BrogueNative.STAFF | BrogueNative.WAND;
+        if (parts.length > 1) {
+            String k = parts[1].toLowerCase();
+            wanted = k.startsWith("potion") ? BrogueNative.POTION : k.startsWith("scroll") ? BrogueNative.SCROLL
+                    : k.startsWith("weapon") ? BrogueNative.WEAPON : k.startsWith("staff") ? BrogueNative.STAFF
+                    : k.startsWith("wand") ? BrogueNative.WAND : wanted;
+        }
+        BrogueSession.init();
+        for (long seed = first; seed <= last; seed++) {
+            BrogueSession.startUnsaved(seed);
+            BrogueSnapshot s = BrogueSnapshot.capture();
+            for (int i = 0; i < s.itemCount; i++) {
+                long category = s.item(i, BrogueNative.IT_CATEGORY);
+                if (s.item(i, BrogueNative.IT_CARRIED) != 0 || (category & wanted) == 0) {
+                    continue;
+                }
+                int x = (int) s.item(i, BrogueNative.IT_X), y = (int) s.item(i, BrogueNative.IT_Y);
+                int distance = Math.max(Math.abs(x - s.playerX()), Math.abs(y - s.playerY()));
+                log("seed " + seed + ": " + s.itemName(i) + " (kind " + s.item(i, BrogueNative.IT_KIND) + ") at " + x + ";" + y
+                        + ", " + distance + " from the start (" + s.playerX() + ";" + s.playerY() + ")");
+            }
+        }
+        BrogueSession.end();
     }
 
     private static int loadAndCheckApi() {
@@ -624,6 +662,23 @@ public final class Launcher {
                     }
                 });
                 log("lookbook: " + set);
+                continue;
+            }
+            if (raw.equalsIgnoreCase("shotbook")) { // test only: every shot look flying slowly ahead, for a screenshot
+                String set = onRenderThread(new Callable<String>() {
+                    @Override
+                    public String call() {
+                        BrogueLevel level = (BrogueLevel) Game.instance.level;
+                        return BrogueShots.spawnBook(level, player.x, player.y, player.z, player.rot);
+                    }
+                });
+                log("shotbook: " + set);
+                continue;
+            }
+            if (raw.equalsIgnoreCase("flightpic")) { // the next shot (bolt, throw) takes a screenshot mid-flight
+                if (screenshotBase != null) {
+                    flightPicture = screenshotBase.replaceAll("(?i)\\.png$", "") + "-flight" + i + ".png";
+                }
                 continue;
             }
             if (raw.equalsIgnoreCase("pic")) { // a screenshot of the current view, without turning
@@ -1304,15 +1359,35 @@ public final class Launcher {
         System.out.flush();
     }
 
-    /** Logs only with --trace or --walk. */
     /** True in the test modes (--autostart, --walk, --keys, --screenshot, --probe, --trace). */
     static boolean testing() {
         return testing;
     }
 
+    /** Logs only with --trace or --walk. */
     static void trace(String message) {
         if (tracing) {
             log(message);
         }
+    }
+
+    /** Test only (the walk's "flightpic"): a screenshot the next shot takes halfway through its flight. */
+    private static volatile String flightPicture;
+
+    /** Called by each shot in flight; takes the armed screenshot once one is halfway there. */
+    static void shotInFlight(BrogueShot shot, float progress) {
+        final String file = flightPicture;
+        if (file == null || progress < 0.5f) {
+            return;
+        }
+        flightPicture = null;
+        final String what = shot.kind() + " at " + shot.position();
+        Gdx.app.postRunnable(new Runnable() { // runs after this frame is shown
+            @Override
+            public void run() {
+                saveFrontBuffer(file);
+                log("flight picture (" + what + "): " + file);
+            }
+        });
     }
 }

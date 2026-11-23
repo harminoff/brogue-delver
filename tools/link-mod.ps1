@@ -1,8 +1,8 @@
-# Links <Delver>\mods\DoomDelver to this repo's mod\DoomDelver folder (directory junction),
+# Links <Delver>\mods\BrogueDelver to this repo's mod\BrogueDelver folder (directory junction),
 # so the game loads the mod straight from the repo. Safe to re-run.
 param(
     [string]$GameDir = "C:\Program Files (x86)\Steam\steamapps\common\Delver",
-    [string]$ModName = "DoomDelver"
+    [string]$ModName = "BrogueDelver"
 )
 $ErrorActionPreference = 'Stop'
 

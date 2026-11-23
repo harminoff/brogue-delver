@@ -1,13 +1,16 @@
-# Doom Delver
+# Brogue Delver
 
-A mod for [Delver](https://store.steampowered.com/app/249630/Delver/) (Steam app 249630, installed game version v1.08).
+Brogue Community Edition inside [Delver](https://store.steampowered.com/app/249630/Delver/) (Steam app 249630, installed game version v1.08). See [docs/brogue-ce-integration.md](docs/brogue-ce-integration.md) for the design and status, and [brogue-host/README.md](brogue-host/README.md) for building and running it.
 
 ## Layout
 
 | Path | What it is |
 |---|---|
-| `mod/DoomDelver/` | The mod itself. This folder is what the game loads and what gets uploaded to the Workshop. |
-| `java-src/` | Source for code mods (optional). Compiled into `mod/DoomDelver/java/` by `tools/build-java.ps1`. |
+| `mod/BrogueDelver/` | The mod itself. This folder is what the game loads and what gets uploaded to the Workshop. |
+| `brogue-host/` | The host program that runs Brogue CE inside Delver. |
+| `third_party/` | Brogue CE source, vendored with its licence. |
+| `docs/` | Design notes. |
+| `java-src/` | Source for code mods (optional). Compiled into `mod/BrogueDelver/java/` by `tools/build-java.ps1`. |
 | `tools/` | Setup and build scripts. |
 | `reference/` | Local reference material, git-ignored. Rebuild it with `tools/setup-reference.ps1`. |
 | `reference/base-game/` | Every asset from the installed `delver.jar`: `data/*.dat`, textures, levels, audio, generator rooms. Copy from here to override. |
@@ -18,7 +21,7 @@ A mod for [Delver](https://store.steampowered.com/app/249630/Delver/) (Steam app
 
 ```powershell
 .\tools\setup-reference.ps1   # clone the engine, extract the base assets, decompile the game
-.\tools\link-mod.ps1          # junction <Delver>\mods\DoomDelver -> mod\DoomDelver
+.\tools\link-mod.ps1          # junction <Delver>\mods\BrogueDelver -> mod\BrogueDelver
 ```
 
 Then start Delver. New mods are enabled by default. To turn them on or off, use **Manage Mods** on the main menu.
@@ -31,7 +34,7 @@ The game searches `.` (the base game), then each folder in `<Delver>\mods\`, the
 - **Merged data files:** these files in `data/` are merged with the base game rather than replacing it, so a mod only needs the entries it adds or changes: `entities.dat`, `items.dat`, `monsters.dat`, `spritesheets.dat`, `tiles.dat`, `shaders.dat`, `animations.dat`, `strings.dat`, `game.dat`, `hud.dat`.
 - **Removing base files:** list paths in `data/excludes.dat` (a JSON array).
 - **Levels and rooms:** edit them with `DelvEdit.exe` in the game folder.
-- **Code:** precompiled `.class` files under `<mod>/java/<package path>/` are added to the classpath and sandboxed. Refer to the classes from `.dat` files by their `"class"` name.
+- **Code: editor only.** Precompiled `.class` files under `<mod>/java/<package path>/` are loaded only by `DelvEdit.exe` started with `enable-mod-classes=true`. The game itself (`delver.exe`) never loads mod code, so Workshop mods work with data and assets alone.
 - **Workshop metadata:** `modInfo.json` (`{workshopId, title, image}`) and `modPreview.png` sit at the mod root.
 
 ## Gotchas

@@ -1,8 +1,8 @@
-# Compiles code-mod sources in java-src\ into mod\DoomDelver\java\ as Java 8 bytecode.
+# Compiles code-mod sources in java-src\ into mod\BrogueDelver\java\ as Java 8 bytecode.
 # Delver ships its own Java 8 JRE with no compiler, so mods must ship precompiled .class files.
 param(
     [string]$GameDir = "C:\Program Files (x86)\Steam\steamapps\common\Delver",
-    [string]$ModName = "DoomDelver"
+    [string]$ModName = "BrogueDelver"
 )
 $ErrorActionPreference = 'Stop'
 

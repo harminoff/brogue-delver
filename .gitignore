@@ -7,3 +7,6 @@
 
 # Compiled code-mod classes (built from java-src/ by tools/build-java.ps1)
 /mod/DoomDelver/java/
+
+# Brogue host build output (tools/build-brogue-host.ps1)
+/build/

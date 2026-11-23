@@ -1,0 +1,30 @@
+CREDITS
+=======
+
+Brogue: Community Edition
+  Brogue was created by Brian Walker. Brogue: Community Edition is maintained by its
+  community of contributors.
+  https://github.com/tmewett/BrogueCE
+  Licence: GNU Affero General Public License v3 or later.
+  This download runs Brogue CE 1.15.1, built from the source in the source zip
+  (third_party/brogue-bridge).
+
+Project Broom's Brogue bridge
+  The C interface that lets another program run Brogue CE turn by turn, read its state, and
+  save and load games in Brogue's own format.
+  https://github.com/harminoff/ProjectBroom
+  Licence: GNU Affero General Public License v3 or later.
+
+Delver and the Delver engine
+  Delver is by Priority Interrupt. Brogue Delver runs inside your own copy of Delver and uses
+  its engine, art and sounds from that copy; none of them are in this download.
+  The Delver engine source is released under the zlib licence:
+  https://github.com/Interrupt/delverengine
+  Delver's game content (art, sound, music, levels) remains Priority Interrupt's.
+
+Brogue Delver
+  The host that joins them (Java and C) and the BrogueDelver data folder.
+  Licence: GNU Affero General Public License v3 or later.
+
+"Brogue" names the game Brogue Delver plays; Brogue Delver is not an official Brogue or
+Delver release.

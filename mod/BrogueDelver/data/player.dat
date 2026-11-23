@@ -1,0 +1,7 @@
+{
+    "$schema": "http://delverengine.com/jsonschema/current/dungeoneer/entities/Player.schema.json",
+    "class": "doomdelver.brogue.BroguePlayer",
+    "maxHp": 40,
+    "hp": 40,
+    "startingInventory": []
+}

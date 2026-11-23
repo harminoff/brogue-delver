@@ -6,7 +6,7 @@ Brogue Community Edition inside [Delver](https://store.steampowered.com/app/2496
 
 | Path | What it is |
 |---|---|
-| `mod/BrogueDelver/` | The mod itself. This folder is what the game loads and what gets uploaded to the Workshop. |
+| `mod/BrogueDelver/` | The mod's data. It names the host's classes, so Delver loads it only when started through the host, which links it into its own run folder. |
 | `brogue-host/` | The host program that runs Brogue CE inside Delver. |
 | `third_party/` | Brogue CE source, vendored with its licence. |
 | `docs/` | Design notes. |
@@ -19,12 +19,17 @@ Brogue Community Edition inside [Delver](https://store.steampowered.com/app/2496
 
 ## First-time setup
 
+Brogue Delver isn't a plain Delver mod. Its data (`player.dat`, `dungeons.dat`) names the host's Java classes, and Delver itself never loads code from mods. So it runs only through the host, which starts the installed Delver with those classes loaded.
+
+Don't put `mod/BrogueDelver` in your Delver install's `mods\` folder: started normally, Delver then has no player and crashes.
+
 ```powershell
-.\tools\setup-reference.ps1   # clone the engine, extract the base assets, decompile the game
-.\tools\link-mod.ps1          # junction <Delver>\mods\BrogueDelver -> mod\BrogueDelver
+.\tools\build-brogue-host.ps1   # build the host and Brogue's bridge (needs a JDK, MinGW-w64 and MSYS2; see brogue-host/README.md)
+.\tools\run-brogue-host.ps1     # play: Delver starts through the host
+.\tools\setup-reference.ps1     # optional, for working on the code: clone the engine, extract the base assets, decompile the game
 ```
 
-Then start Delver. New mods are enabled by default. To turn them on or off, use **Manage Mods** on the main menu.
+The host runs Delver from `build\brogue-run\`, which has its own `mods\` (linked to `mod\BrogueDelver`) and its own saves. Your Delver install, its mods and its save slots are never touched. For players, `.\tools\package-brogue-delver.ps1` makes a download with its own launcher (see [brogue-host/README.md](brogue-host/README.md)).
 
 ## How Delver loads mods
 

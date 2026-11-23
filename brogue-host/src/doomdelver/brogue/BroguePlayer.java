@@ -72,6 +72,15 @@ public class BroguePlayer extends Player {
     /** Brogue's game is over: no more turns; Delver's death (or win) takes over. */
     private transient volatile boolean gameEnded;
 
+    /** Brogue's sidebar in the HUD, and the snapshot it last showed. */
+    private transient BrogueSidebar sidebar;
+    private transient BrogueSnapshot sidebarShows;
+    /** The cell the look line describes, and the snapshot it was described from. */
+    private transient int lookX = -1, lookY = -1;
+    private transient BrogueSnapshot lookShows;
+    private transient int lookFrame;
+    private static final int KEY_LOOK = Input.Keys.L;
+
     /** An item command waiting for the next idle tick. */
     private static final class ItemRequest {
         final int type;
@@ -182,6 +191,94 @@ public class BroguePlayer extends Player {
             }
         }
         idle = gameEnded || glide >= 1f && queuedAction < 0 && bufferedAction < 0 && queuedItem == null && brogue.isSettled();
+        updateSidebar(brogue);
+    }
+
+    // --- Brogue's sidebar and look ---
+
+    /**
+     * Keeps the HUD's Brogue sidebar on Brogue's latest state (once the turn's shots have
+     * landed, so it doesn't run ahead of what you see), and the look line on what the crosshair
+     * is on.
+     */
+    private void updateSidebar(BrogueLevel brogue) {
+        if (sidebar == null) {
+            sidebar = BrogueSidebar.shared();
+        }
+        sidebar.attach();
+        BrogueSnapshot s = brogue.snapshot();
+        if (s == null || gameEnded) {
+            return;
+        }
+        if (s != sidebarShows && brogue.isSettled()) {
+            sidebarShows = s;
+            sidebar.refresh(s);
+        }
+        if (++lookFrame % 4 != 0 && s == lookShows) {
+            return; // the ray every few frames is plenty
+        }
+        int[] cell = overlayOpen() ? null : lookCell(brogue);
+        int cx = cell == null ? -1 : cell[0], cy = cell == null ? -1 : cell[1];
+        if (cx != lookX || cy != lookY || s != lookShows) {
+            lookX = cx;
+            lookY = cy;
+            lookShows = s;
+            String[] look = cell == null ? null : BrogueNative.inspectCell(cx, cy);
+            sidebar.showLook(look == null || Integer.parseInt(look[0]) == BrogueNative.LOOK_UNEXPLORED ? null : look[2]);
+        }
+    }
+
+    /**
+     * The Brogue cell under the crosshair: the first wall, closed door, creature or floor the
+     * view's line meets (up to 24 cells), or null. Your own cell is skipped.
+     */
+    public int[] lookCell(BrogueLevel brogue) {
+        if (Game.camera == null) {
+            return null;
+        }
+        BrogueSnapshot s = brogue.snapshot();
+        float ox = Game.camera.position.x, oy = Game.camera.position.z, oh = Game.camera.position.y;
+        float dx = Game.camera.direction.x, dy = Game.camera.direction.z, dh = Game.camera.direction.y;
+        for (float t = 0.2f; t <= 24f; t += 0.04f) {
+            float px = ox + dx * t, py = oy + dy * t, h = oh + dh * t;
+            int cx = (int) Math.floor(px), cy = (int) Math.floor(py);
+            if (!s.inBounds(cx, cy)) {
+                return null;
+            }
+            if (cx == cellX && cy == cellY) {
+                continue;
+            }
+            com.interrupt.dungeoneer.tiles.Tile tile = brogue.getTileOrNull(cx, cy);
+            if (!BrogueLevel.isOpen(tile) || s.has(cx, cy, BrogueNative.BLOCKS_VISION)) {
+                return new int[] {cx, cy}; // a wall, a closed door, a statue
+            }
+            float floor = tile.getFloorHeight(px, py);
+            if (h <= floor || h >= tile.getCeilHeight(px, py)) {
+                return new int[] {cx, cy}; // the floor (or the ceiling) of this cell
+            }
+            BrogueCreature c = brogue.creatureAt(cx, cy);
+            if (c != null && (px - c.x) * (px - c.x) + (py - c.y) * (py - c.y) < 0.35f * 0.35f && h < floor + 0.9f) {
+                return new int[] {cx, cy};
+            }
+        }
+        return null;
+    }
+
+    /** Brogue's full description of what the crosshair is on, in a window (L key). */
+    public void openLook(BrogueLevel brogue) {
+        int[] cell = lookCell(brogue);
+        String[] look = cell == null ? null : BrogueNative.inspectCell(cell[0], cell[1]);
+        if (look == null || Integer.parseInt(look[0]) == BrogueNative.LOOK_UNEXPLORED) {
+            Game.ShowMessage("Nothing there you know of.", 1.5f);
+            return;
+        }
+        Launcher.trace("look at (" + cell[0] + "," + cell[1] + "): " + look[1] + " - " + look[2]);
+        OverlayManager.instance.push(new BrogueLookOverlay(look));
+    }
+
+    /** The HUD's Brogue sidebar (for tests). */
+    BrogueSidebar sidebar() {
+        return sidebar;
     }
 
     private static boolean overlayOpen() {
@@ -197,6 +294,13 @@ public class BroguePlayer extends Player {
             input.keyEvents.removeValue(KEY_INVENTORY); // Delver's own inventory would open otherwise
             if (aimCommand < 0 && pausedKind == 0) {
                 openInventory(brogue);
+            }
+            return -1;
+        }
+        if (input.keyEvents.contains(KEY_LOOK)) {
+            input.keyEvents.removeValue(KEY_LOOK);
+            if (aimCommand < 0) {
+                openLook(brogue);
             }
             return -1;
         }

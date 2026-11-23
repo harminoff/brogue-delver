@@ -664,6 +664,51 @@ public final class Launcher {
                 log("lookbook: " + set);
                 continue;
             }
+            if (raw.equalsIgnoreCase("status")) { // log Brogue's sidebar as the HUD shows it, and the look line
+                Thread.sleep(300L);
+                String rows = onRenderThread(new Callable<String>() {
+                    @Override
+                    public String call() {
+                        BrogueSidebar bar = player.sidebar();
+                        if (bar == null) {
+                            return "(no sidebar)";
+                        }
+                        StringBuilder b = new StringBuilder();
+                        for (String row : bar.shownRows()) {
+                            b.append("\n    ").append(row);
+                        }
+                        int[] cell = player.lookCell((BrogueLevel) Game.instance.level);
+                        b.append("\n  look line").append(cell == null ? "" : " (" + cell[0] + "," + cell[1] + ")")
+                                .append(": \"").append(bar.lookText()).append('"');
+                        return b.toString();
+                    }
+                });
+                log("status:" + rows);
+                continue;
+            }
+            if (raw.equalsIgnoreCase("lookshot")) { // the L key's look window, screenshot, closed again
+                pressKey(com.badlogic.gdx.Input.Keys.L);
+                Thread.sleep(600L);
+                final String file = screenshotBase == null ? null
+                        : screenshotBase.replaceAll("(?i)\\.png$", "") + "-look" + i + ".png";
+                String text = onRenderThread(new Callable<String>() {
+                    @Override
+                    public String call() {
+                        Object current = OverlayManager.instance.current();
+                        if (!(current instanceof BrogueLookOverlay)) {
+                            return "(no look window)";
+                        }
+                        if (file != null) {
+                            saveFrontBuffer(file);
+                        }
+                        String shownText = ((BrogueLookOverlay) current).text();
+                        ((BrogueLookOverlay) current).close();
+                        return shownText;
+                    }
+                });
+                log("look window: " + text.replace('\n', ' ') + (file != null ? " (" + file + ")" : ""));
+                continue;
+            }
             if (raw.equalsIgnoreCase("shotbook")) { // test only: every shot look flying slowly ahead, for a screenshot
                 String set = onRenderThread(new Callable<String>() {
                     @Override

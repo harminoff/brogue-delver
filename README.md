@@ -1,6 +1,15 @@
 # Brogue Delver
 
-Brogue Community Edition inside [Delver](https://store.steampowered.com/app/249630/Delver/) (Steam app 249630, installed game version v1.08). See [docs/brogue-ce-integration.md](docs/brogue-ce-integration.md) for the design and status, and [brogue-host/README.md](brogue-host/README.md) for building and running it.
+[Brogue Community Edition](https://github.com/tmewett/BrogueCE) played inside
+[Delver](https://store.steampowered.com/app/249630/Delver/) 1.08: Brogue decides everything that happens, turn by turn, and Delver draws it
+in first person.
+
+It is a program of its own that starts your installed copy of Delver, not a Workshop mod. Your Delver install, its mods and its saves are
+never touched. There is no download yet: build it, as below.
+
+[AGENTS.md](AGENTS.md) is for whoever changes this code, person or AI agent. [brogue-host/README.md](brogue-host/README.md) has the
+keys, the test modes and how the host is put together, and [docs/brogue-ce-integration.md](docs/brogue-ce-integration.md) the design and
+how far it is.
 
 ## Layout
 
@@ -10,7 +19,6 @@ Brogue Community Edition inside [Delver](https://store.steampowered.com/app/2496
 | `brogue-host/` | The host program that runs Brogue CE inside Delver. |
 | `third_party/` | Brogue CE source, vendored with its licence. |
 | `docs/` | Design notes. |
-| `java-src/` | Source for code mods (optional). Compiled into `mod/BrogueDelver/java/` by `tools/build-java.ps1`. |
 | `tools/` | Setup and build scripts. |
 | `reference/` | Local reference material, git-ignored. Rebuild it with `tools/setup-reference.ps1`. |
 | `reference/base-game/` | Every asset from the installed `delver.jar`: `data/*.dat`, textures, levels, audio, generator rooms. Copy from here to override. |
@@ -44,10 +52,16 @@ The game searches `.` (the base game), then each folder in `<Delver>\mods\`, the
 
 ## Gotchas
 
-- The game runs on its own bundled **Java 8** JRE, which has no compiler. Code mods must be compiled with `--release 8` against `delver.jar`, which `tools/build-java.ps1` does. Your system JDK 25 supports this.
+- The game runs on its own bundled **Java 8** JRE, which has no compiler. Code mods must be compiled with `--release 8` against `delver.jar`, which `tools/build-brogue-host.ps1` does. Any JDK of 9 or later will do.
 - The mod folder name must **not** contain `java`. The game works out each class name from the first `java` in the file path.
 - The game writes `errorlog.txt` and `save/` (including `save/modslist.dat`, the list of enabled mods) inside its install folder.
 - Don't commit anything from `reference/`. Base assets and decompiled code belong to Delver's copyright holders. The engine source itself is zlib-licensed.
+
+## Licence
+
+GNU AGPL v3 or later ([LICENSE.txt](LICENSE.txt)), as Brogue CE is. Credits are in
+[brogue-host/package/CREDITS.txt](brogue-host/package/CREDITS.txt). Delver is by Priority Interrupt, and none of its code, art or sound is
+in here: you need your own copy. This is not an official Brogue or Delver release.
 
 ## Community
 

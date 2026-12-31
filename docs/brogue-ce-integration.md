@@ -29,10 +29,10 @@ See [Chosen route](#chosen-route-a-brogue-host-inside-the-shipped-delver).
 
 | Source | Location | Notes |
 |---|---|---|
-| Brogue CE 1.15.1 | `C:\Programming\Repos\Brogue3d\reference\BrogueCE` | Commit `7f52dd9`; its dungeon generation version is "CE 1.11". |
-| Project Broom (Brogue in UZDoom) | `C:\Temp\BrogueDoom2` | Pins the same Brogue commit, with a bridge and an exporter added. |
-| Delver v1.08 | `reference/` in the main checkout | Decompiled classes, base data, and the open-source engine. |
-| `wad2delver` | `tools/wad2delver` in the main checkout | Doom WAD → Delver level converter. **It is uncommitted and not on this branch.** |
+| Brogue CE 1.15.1 | https://github.com/tmewett/BrogueCE | Commit `7f52dd9`; its dungeon generation version is "CE 1.11". |
+| Project Broom (Brogue in UZDoom) | https://github.com/harminoff/ProjectBroom | Pins the same Brogue commit, with a bridge and an exporter added. |
+| Delver v1.08 | `reference/`, git-ignored (`tools/setup-reference.ps1`) | Decompiled classes, base data, and the open-source engine. |
+| `wad2delver` | https://github.com/harminoff/doom-delver (`tools/wad2delver`) | Doom WAD → Delver level converter. |
 
 ## Brogue CE: how the map works
 
@@ -438,7 +438,7 @@ The `NullPointerException` from the first gas run is Delver's own. The game over
   - `source\BrogueDelver-source-X.zip`.
   - Delver is not in it; players use their own copy.
 - **The bridge is vendored.** `third_party/brogue-bridge/` holds the Brogue CE 1.15.1 + bridge source from Project Broom (provenance in its `VENDORED.md`). Project Broom's base commit is `fb484b7`, but the bridge we use includes that checkout's uncommitted changes, so a submodule pin wasn't possible.
-  - `build-brogue-host.ps1` now builds `brogue-bridge.dll` from it with Project Broom's own make command (MSYS2), instead of copying a DLL from `C:\Temp`.
+  - `build-brogue-host.ps1` now builds `brogue-bridge.dll` from it with Project Broom's own make command (MSYS2).
 - **Launcher** (`brogue-host/package/BrogueDelver.cmd`). It finds the Delver folder from, in order:
   1. Steam's `%command%` (the launch option passes Delver's exe path);
   2. `delver-path.txt` next to it;
@@ -649,7 +649,7 @@ Three bugs turned up and were fixed:
    - It and the current mod content are uncommitted in the main checkout.
    - The Brogue converter reuses its setup: `Offline`, `KryoSerializer.saveLevel`, the read-back validation and `DungeonList`.
 2. **Export Brogue levels.**
-   - Command: `C:\Temp\BrogueDoom2\src\brogue-mapgen\bin\brogue.exe --export-dungeon-json <out.json> --seed <N> --depths 40`.
+   - Command: `brogue.exe --export-dungeon-json <out.json> --seed <N> --depths 40`.
    - It needs no UZDoom. One seed is about 75 MB of JSON, so reduce it with a small script first.
    - Generate depths in order; never generate one depth alone.
 3. **Write `brogue2delver`.**
